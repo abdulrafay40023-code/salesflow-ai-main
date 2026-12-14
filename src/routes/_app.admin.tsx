@@ -1207,77 +1207,32 @@ function AdminPage() {
     }
   });
 
-  // 2. Populate active logged-in agents from emails_sent agent_presence records
+  // 2. Sync metadata from emails_sent agent_presence ONLY for already-registered Admins / approved Profiles
   emailLogs.forEach((e: any) => {
     if (e.sequence_type === "agent_presence" && e.lead_email) {
       const email = e.lead_email.toLowerCase();
-      // Do not add pending agents to agent stats cards
-      const isPending = pendingProfiles.some((p) => p.email.toLowerCase() === email);
-      if (isPending) return;
+      if (!agentStatsMap[email]) return;
 
       const prof = profiles.find((p) => p.email?.toLowerCase() === email);
       const { role, roleTitle, departmentId, departmentName, designation, pseudoName } = getRoleAndDepartment(e.lead_email, prof);
-      const curAssigned = role === "admin" ? ["all"] : (agentAssignedWebsitesMap[email] || []);
-
-      if (!agentStatsMap[email]) {
-        const name = e.subject || email.split("@")[0];
-        agentStatsMap[email] = {
-          name: name,
-          email: e.lead_email,
-          pseudoName: pseudoName || "",
-          role,
-          roleTitle,
-          departmentId,
-          departmentName,
-          designation,
-          assignedWebsites: curAssigned,
-          totalLeads: 0,
-          newLeads: 0,
-          contacted: 0,
-          won: 0,
-          emailsSent: 0,
-          replies: 0,
-        };
-      } else {
-        if (pseudoName) agentStatsMap[email].pseudoName = pseudoName;
-        agentStatsMap[email].role = role;
-        if (roleTitle) agentStatsMap[email].roleTitle = roleTitle;
-        agentStatsMap[email].departmentId = departmentId;
-        agentStatsMap[email].departmentName = departmentName;
-        if (designation) agentStatsMap[email].designation = designation;
-      }
+      if (pseudoName) agentStatsMap[email].pseudoName = pseudoName;
+      agentStatsMap[email].role = role;
+      if (roleTitle) agentStatsMap[email].roleTitle = roleTitle;
+      agentStatsMap[email].departmentId = departmentId;
+      agentStatsMap[email].departmentName = departmentName;
+      if (designation) agentStatsMap[email].designation = designation;
     }
   });
 
-  // 3. Aggregate stats from leads table
+  // 3. Aggregate stats from leads table ONLY for registered Admins & approved Profiles (never create orphan cards)
   leads.forEach((l) => {
     const agentIdentifier = (l.assigned_agent_name || l.agent || "Unassigned").toLowerCase();
     const matchingKey = Object.keys(agentStatsMap).find(
       (k) => k === agentIdentifier || agentStatsMap[k]?.name.toLowerCase() === agentIdentifier || agentStatsMap[k]?.email.toLowerCase() === agentIdentifier
-    ) || agentIdentifier;
+    );
 
-    if (!agentStatsMap[matchingKey]) {
-      const displayName = l.assigned_agent_name || l.agent || "Unassigned";
-      const prof = profiles.find((p) => p.email?.toLowerCase() === displayName.toLowerCase() || p.full_name?.toLowerCase() === displayName.toLowerCase());
-      const { role, roleTitle, departmentId, departmentName, designation, pseudoName } = getRoleAndDepartment(displayName, prof);
-      const isMainAdmin = role === "admin";
-      agentStatsMap[matchingKey] = {
-        name: displayName,
-        email: displayName.includes("@") ? displayName : "—",
-        pseudoName: pseudoName || "",
-        role,
-        roleTitle,
-        departmentId,
-        departmentName,
-        designation,
-        assignedWebsites: isMainAdmin ? ["all"] : (agentAssignedWebsitesMap[displayName.toLowerCase()] || []),
-        totalLeads: 0,
-        newLeads: 0,
-        contacted: 0,
-        won: 0,
-        emailsSent: 0,
-        replies: 0,
-      };
+    if (!matchingKey || !agentStatsMap[matchingKey]) {
+      return;
     }
     const stat = agentStatsMap[matchingKey]!;
     stat.totalLeads++;
