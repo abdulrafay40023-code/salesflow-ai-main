@@ -80,8 +80,8 @@ function LoginPage() {
     const cleanEmail = emailInput.trim().toLowerCase();
     const cleanPassword = passwordInput.trim();
 
-    if (!cleanEmail || !cleanEmail.includes("@")) {
-      toast.error("Please enter a valid email address.");
+    if (!cleanEmail || !/^[a-z0-9._%+-]+@teals\.co$/i.test(cleanEmail)) {
+      toast.error("Only official @teals.co work email is allowed here (e.g. name@teals.co). For Gmail, use Sign in with Google.");
       return;
     }
 
