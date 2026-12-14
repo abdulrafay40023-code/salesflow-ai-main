@@ -80,8 +80,8 @@ function LoginPage() {
     const cleanEmail = emailInput.trim().toLowerCase();
     const cleanPassword = passwordInput.trim();
 
-    if (!cleanEmail || !/^[a-z0-9._%+-]+@teals\.co$/i.test(cleanEmail)) {
-      toast.error("Only official @teals.co work email is allowed here (e.g. name@teals.co). For Gmail, use Sign in with Google.");
+    if (!cleanEmail || !/^[a-z0-9._%+-]+@(teals\.co|gmail\.com)$/i.test(cleanEmail)) {
+      toast.error("Only @teals.co or @gmail.com email addresses are allowed.");
       return;
     }
 
@@ -243,8 +243,8 @@ function LoginPage() {
             <form onSubmit={handleEmailSignIn} className="space-y-3.5">
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-slate-300 flex items-center justify-between">
-                  <span>Work Email</span>
-                  <span className="text-[10px] text-slate-400 font-mono">@teals.co</span>
+                  <span>Work / Google Email</span>
+                  <span className="text-[10px] text-slate-400 font-mono">@teals.co / @gmail.com</span>
                 </label>
                 <div className="relative">
                   <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-slate-400 pointer-events-none" />
@@ -253,7 +253,7 @@ function LoginPage() {
                     required
                     value={emailInput}
                     onChange={(e) => setEmailInput(e.target.value)}
-                    placeholder="name@teals.co"
+                    placeholder="name@teals.co or name@gmail.com"
                     className="w-full rounded-2xl border border-white/10 bg-black/40 pl-10 pr-4 py-3 text-sm text-white placeholder-slate-500 focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500 transition-colors"
                   />
                 </div>
