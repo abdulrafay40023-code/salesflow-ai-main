@@ -1,4 +1,7 @@
 import "./lib/error-capture";
+import { registerNeonBridgeOnGlobal } from "./lib/neon-db";
+
+registerNeonBridgeOnGlobal();
 
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";

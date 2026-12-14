@@ -96,19 +96,10 @@ function LoginPage() {
       return;
     }
 
-    // Allowed domains / whitelist check: Must be @teals.co or a registered Super Admin
-    const isTealsDomain = cleanEmail.endsWith("@teals.co");
-    const isAuthorizedAdmin = isAdminEmail(cleanEmail);
-
-    if (!isTealsDomain && !isAuthorizedAdmin) {
-      toast.error("Access restricted. Only @teals.co company emails and authorized admins are permitted.");
-      return;
-    }
-
     setIsEmailLoading(true);
     try {
       await signIn(cleanEmail);
-      toast.success("Welcome back to Teals CRM!");
+      toast.success("Welcome to Teals CRM!");
     } catch (err: any) {
       toast.error("Sign in notice: " + (err.message || "Failed to sign in"));
     } finally {

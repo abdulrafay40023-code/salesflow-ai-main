@@ -595,6 +595,9 @@ export function CrmProvider({ children }: { children: ReactNode }) {
   // ── signIn (Supports direct email login for both Google & custom domain users) ──
   const signIn = useCallback(async (email: string, roleOverride?: "admin" | "agent" | "manager") => {
     const cleanEmail = email.toLowerCase().trim();
+    try {
+      await (supabase.auth as any).signInWithEmailSession?.(cleanEmail);
+    } catch {}
     const isMainAdmin = isAdminEmail(cleanEmail);
     const adminNames: Record<string, string> = {
       "garryamelia6265@gmail.com": "Garry Amelia",

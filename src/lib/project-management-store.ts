@@ -149,7 +149,7 @@ export function isEcommerceDepartment(deptId?: string | null, deptName?: string 
   );
 }
 
-const STORAGE_PUBLIC_BASE = "https://nyjhbeqpjfdhhvqvjzyy.supabase.co/storage/v1/object/public/teals-live-store";
+const STORAGE_PUBLIC_BASE = "/api/storage/public/teals-live-store";
 const DEPTS_FILE = "crm-departments.json";
 const PROJECTS_FILE = "crm-projects.json";
 

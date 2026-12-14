@@ -95,7 +95,7 @@ export async function triggerDirectAppInstall(
   // 4. PC / Laptop Direct Installer Fallback: Places Teals CRM icon on Windows Desktop & opens standalone app
   try {
     const origin =
-      typeof window !== "undefined" ? window.location.origin : "https://salesflow-ai-main.vercel.app";
+      typeof window !== "undefined" ? window.location.origin : "https://salesflow-ai-main-seven.vercel.app";
     const appUrl = `${origin}/dashboard`;
     const iconUrl = `${origin}/favicon.ico`;
 

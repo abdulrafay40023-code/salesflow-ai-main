@@ -1,18 +1,12 @@
-import { createClient } from "@supabase/supabase-js";
+import { supabase } from "../src/lib/supabase.js";
 import nodemailer from "nodemailer";
 import tls from "tls";
 
-
-// ── Supabase credentials (same as app) ────────────────────────────────────
-const SUPABASE_URL = "https://nyjhbeqpjfdhhvqvjzyy.supabase.co";
-const SUPABASE_ANON_KEY =
-  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im55amhiZXFwamZkaGh2cXZqenl5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODYwMTAyMTgsImV4cCI6MjEwMTU4NjIxOH0.dng1sTshSzApFQia9YPkGsaBiiwWSJYduX_bAl5asPM";
-
-const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const SITE_URL = process.env["SITE_URL"] || "https://salesflow-ai-main-seven.vercel.app";
 
 // ── Nodemailer transporter ─────────────────────────────────────────────────
 const GMAIL_USER = process.env["GMAIL_USER"] || "garryamelia6265@gmail.com";
-const GMAIL_APP_PASS = process.env["GMAIL_APP_PASS"] || "vlnzgybqvbmapxnn";
+const GMAIL_APP_PASS = process.env["GMAIL_APP_PASS"] || "ogdixmwirfmoadbs";
 
 const transporter = nodemailer.createTransport({
   host: "smtp.gmail.com",
@@ -717,7 +711,7 @@ export default async function handler(req: any, res: any) {
           .select("sequence_type")
           .eq("lead_id", lead.id);
 
-        const sentTypes = new Set((sentEmails || []).map((e) => e.sequence_type));
+        const sentTypes = new Set((sentEmails || []).map((e: any) => e.sequence_type));
 
         // Stage 1: Follow-up 1 (24 Hours)
         if (hoursSinceImport >= 24 && !sentTypes.has("followup_24h")) {
@@ -732,7 +726,7 @@ export default async function handler(req: any, res: any) {
                   <p>Hi ${lead.name || "there"},</p>
                   <p>We are following up on our previous message to see if you have any questions or if you'd like to schedule a quick discussion with our team.</p>
                   <div style="margin: 25px 0; text-align: center;">
-                    <a href="https://salesflow-ai-main.vercel.app/book" style="background-color: #4f46e5; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">
+                    <a href="${SITE_URL}/book" style="background-color: #4f46e5; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">
                       Schedule a Meeting
                     </a>
                   </div>
@@ -765,7 +759,7 @@ export default async function handler(req: any, res: any) {
                   <p>Hi ${lead.name || "there"},</p>
                   <p>We wanted to send one more quick note regarding your inquiry. Our team is ready to help you streamline your sales pipeline.</p>
                   <div style="margin: 25px 0; text-align: center;">
-                    <a href="https://salesflow-ai-main.vercel.app/book" style="background-color: #4f46e5; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">
+                    <a href="${SITE_URL}/book" style="background-color: #4f46e5; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">
                       Schedule a Meeting Now
                     </a>
                   </div>
@@ -798,7 +792,7 @@ export default async function handler(req: any, res: any) {
                   <p>Hi ${lead.name || "there"},</p>
                   <p>We have a 10-minute slot open this week for a live walkthrough of our automated CRM workspace.</p>
                   <div style="margin: 25px 0; text-align: center;">
-                    <a href="https://salesflow-ai-main.vercel.app/book" style="background-color: #4f46e5; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">
+                    <a href="${SITE_URL}/book" style="background-color: #4f46e5; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">
                       Reserve Your 10-Min Demo
                     </a>
                   </div>

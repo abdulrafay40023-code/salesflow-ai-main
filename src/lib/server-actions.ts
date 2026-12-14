@@ -1259,7 +1259,7 @@ CALL CONTEXT & STEP-BY-STEP FLOW:
           assistantOverrides: {
             firstMessage: dynamicFirstMessage,
             firstMessageInterruptionsEnabled: true,
-            serverUrl: "https://salesflow-ai-main.vercel.app/api/vapi-webhook",
+            serverUrl: `${process.env["SITE_URL"] || "https://salesflow-ai-main-seven.vercel.app"}/api/vapi-webhook`,
             serverMessages: ["end-of-call-report", "status-update", "tool-calls"],
             stopSpeakingPlan: {
               numWords: 2,
@@ -1607,7 +1607,7 @@ RULE #4 — CAPTURING WHATSAPP / EMAIL & ENDING THE CALL CLEANLY
             ],
           },
         ],
-        serverUrl: "https://salesflow-ai-main.vercel.app/api/vapi-webhook",
+        serverUrl: `${process.env["SITE_URL"] || "https://salesflow-ai-main-seven.vercel.app"}/api/vapi-webhook`,
         serverMessages: ["end-of-call-report", "status-update", "tool-calls"],
         silenceTimeoutSeconds: 15,
         maxDurationSeconds: 600,

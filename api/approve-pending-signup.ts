@@ -1,18 +1,4 @@
-import { createClient } from "@supabase/supabase-js";
-
-const SUPABASE_URL =
-  process.env["VITE_SUPABASE_URL"] ||
-  process.env["SUPABASE_URL"] ||
-  "https://nyjhbeqpjfdhhvqvjzyy.supabase.co";
-
-const SERVICE_KEY =
-  process.env["SUPABASE_SERVICE_ROLE_KEY"] ||
-  process.env["VITE_SUPABASE_SERVICE_ROLE_KEY"] ||
-  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im55amhiZXFwamZkaGh2cXZqenl5Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc4NjAxMDIxOCwiZXhwIjoyMTAxNTg2MjE4fQ.24R2ioDLYUhuS8WQrRS2FBBLvq9M2ICJKPFutntNrqk";
-
-const supabaseAdmin = createClient(SUPABASE_URL, SERVICE_KEY, {
-  auth: { autoRefreshToken: false, persistSession: false },
-});
+import { supabase as supabaseAdmin } from "../src/lib/supabase.js";
 
 const STORAGE_BUCKET = "teals-live-store";
 const ADMINS_FILE = "crm-admins.json";

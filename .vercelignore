@@ -1,0 +1,15 @@
+node_modules
+.output
+.git
+.vercel.abdulrafay.bak
+.wrangler
+.tanstack
+.lovable
+Teals-CRM.apk
+backups
+cctv
+scratch
+build_output.txt
+.env
+.env.local
+.env.*

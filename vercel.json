@@ -6,5 +6,17 @@
   },
   "env": {
     "DANGEROUSLY_DEPLOY_VULNERABLE_TANSTACK_START_XSS": "1"
-  }
+  },
+  "rewrites": [
+    { "source": "/api/healthz", "destination": "/api/neon?fn=healthz" },
+    { "source": "/api/db", "destination": "/api/neon?fn=db" },
+    { "source": "/api/storage/upload", "destination": "/api/neon?fn=storage-upload" },
+    { "source": "/api/storage/public/(.*)", "destination": "/api/neon?fn=storage-public&path=$1" },
+    { "source": "/api/auth/(.*)", "destination": "/api/neon?fn=auth&route=$1" },
+    { "source": "/api/realtime/broadcast", "destination": "/api/neon?fn=realtime-broadcast" },
+    { "source": "/api/clean-unapproved-auth", "destination": "/api/neon?fn=clean-unapproved-auth" },
+    { "source": "/api/reject-pending-signup", "destination": "/api/neon?fn=reject-pending-signup" },
+    { "source": "/api/submit-pending-signup", "destination": "/api/neon?fn=submit-pending-signup" },
+    { "source": "/api/admin-reset", "destination": "/api/neon?fn=admin-reset" }
+  ]
 }

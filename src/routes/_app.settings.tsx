@@ -1048,18 +1048,19 @@ function SettingsPage() {
 
             <div className="space-y-4">
               <div className="space-y-2">
-                <Label className="text-xs font-semibold">Webhook Callback URL (Vercel Serverless Endpoint)</Label>
+                <Label className="text-xs font-semibold">Webhook Callback URL (Serverless Endpoint)</Label>
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                   <Input
                     readOnly
-                    value="https://salesflow-ai-main.vercel.app/api/meta-webhook"
+                    value={`${typeof window !== "undefined" ? window.location.origin : "https://salesflow-ai-main-seven.vercel.app"}/api/meta-webhook`}
                     className="rounded-xl bg-surface-2 font-mono text-xs text-blue-300"
                   />
                   <Button
                     variant="outline"
                     className="rounded-xl shrink-0 gap-1.5"
                     onClick={() => {
-                      navigator.clipboard.writeText("https://salesflow-ai-main.vercel.app/api/meta-webhook");
+                      const webhookUrl = `${typeof window !== "undefined" ? window.location.origin : "https://salesflow-ai-main-seven.vercel.app"}/api/meta-webhook`;
+                      navigator.clipboard.writeText(webhookUrl);
                       toast.success("Copied Meta Webhook URL to clipboard!");
                     }}
                   >

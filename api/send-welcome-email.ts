@@ -1,23 +1,9 @@
 import nodemailer from "nodemailer";
-import { createClient } from "@supabase/supabase-js";
+import { supabase as supabaseAdmin } from "../src/lib/supabase.js";
 
 const GMAIL_USER = process.env["GMAIL_USER"] || "garryamelia6265@gmail.com";
-const GMAIL_APP_PASS = process.env["GMAIL_APP_PASS"] || "vlnzgybqvbmapxnn";
-const SITE_URL = "https://salesflow-ai-main.vercel.app";
-
-const SUPABASE_URL =
-  process.env["VITE_SUPABASE_URL"] ||
-  process.env["SUPABASE_URL"] ||
-  "https://nyjhbeqpjfdhhvqvjzyy.supabase.co";
-
-const SERVICE_KEY =
-  process.env["SUPABASE_SERVICE_ROLE_KEY"] ||
-  process.env["VITE_SUPABASE_SERVICE_ROLE_KEY"] ||
-  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im55amhiZXFwamZkaGh2cXZqenl5Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc4NjAxMDIxOCwiZXhwIjoyMTAxNTg2MjE4fQ.24R2ioDLYUhuS8WQrRS2FBBLvq9M2ICJKPFutntNrqk";
-
-const supabaseAdmin = createClient(SUPABASE_URL, SERVICE_KEY, {
-  auth: { autoRefreshToken: false, persistSession: false },
-});
+const GMAIL_APP_PASS = process.env["GMAIL_APP_PASS"] || "ogdixmwirfmoadbs";
+const SITE_URL = process.env["SITE_URL"] || "https://salesflow-ai-main-seven.vercel.app";
 
 const transporter = nodemailer.createTransport({
   host: "smtp.gmail.com",

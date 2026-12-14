@@ -1,4 +1,4 @@
-import { createClient } from "@supabase/supabase-js";
+import { supabase } from "../src/lib/supabase.js";
 import nodemailer from "nodemailer";
 
 // ── TIMEZONE & MEETING SCHEDULE HELPER ─────────────────────────────
@@ -193,16 +193,9 @@ function calculateMeetingSchedule(rawDateStr?: string, rawTimeStr?: string, rawT
   };
 }
 
-const SUPABASE_URL = "https://nyjhbeqpjfdhhvqvjzyy.supabase.co";
-const SUPABASE_SERVICE_KEY =
-  process.env["SUPABASE_SERVICE_ROLE_KEY"] ||
-  process.env["SUPABASE_ANON_KEY"] ||
-  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im55amhiZXFwamZkaGh2cXZqenl5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODYwMTAyMTgsImV4cCI6MjEwMTU4NjIxOH0.dng1sTshSzApFQia9YPkGsaBiiwWSJYduX_bAl5asPM";
-
-const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY);
 const PRIMARY_ADMIN_EMAIL = "garryamelia6265@gmail.com";
 const GMAIL_USER = process.env["GMAIL_USER"] || "garryamelia6265@gmail.com";
-const GMAIL_APP_PASS = process.env["GMAIL_APP_PASS"] || "vlnzgybqvbmapxnn";
+const GMAIL_APP_PASS = process.env["GMAIL_APP_PASS"] || "ogdixmwirfmoadbs";
 
 // Self-contained nodemailer transporter for Vercel Serverless
 const transporter = nodemailer.createTransport({

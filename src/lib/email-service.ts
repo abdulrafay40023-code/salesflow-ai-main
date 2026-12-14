@@ -41,7 +41,7 @@ export async function sendMailWithPktDate(mailOptions: any) {
   });
 }
 
-const SITE_URL = "https://salesflow-ai-main.vercel.app";
+const SITE_URL = process.env["SITE_URL"] || "https://salesflow-ai-main-seven.vercel.app";
 
 function getTrackingPixel(leadId?: string, email?: string): string {
   if (!email && !leadId) return "";

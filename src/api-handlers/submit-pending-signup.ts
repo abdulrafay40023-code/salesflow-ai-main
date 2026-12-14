@@ -1,12 +1,6 @@
-import { createClient } from "@supabase/supabase-js";
+import { supabase } from "../lib/supabase.js";
 
-const SUPABASE_URL = "https://nyjhbeqpjfdhhvqvjzyy.supabase.co";
-const SERVICE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im55amhiZXFwamZkaGh2cXZqenl5Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc4NjAxMDIxOCwiZXhwIjoyMTAxNTg2MjE4fQ.24R2ioDLYUhuS8WQrRS2FBBLvq9M2ICJKPFutntNrqk";
 const ADMIN_EMAIL = "garryamelia6265@gmail.com";
-
-const supabase = createClient(SUPABASE_URL, SERVICE_KEY, {
-  auth: { autoRefreshToken: false, persistSession: false },
-});
 
 export default async function handler(req: any, res: any) {
   if (req.method !== "POST") {

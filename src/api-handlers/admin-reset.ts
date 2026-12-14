@@ -1,12 +1,7 @@
-import { createClient } from "@supabase/supabase-js";
+import { supabase } from "../lib/supabase.js";
 
 const ADMIN_EMAIL = "garryamelia6265@gmail.com";
 const SECRET = "salesflow-reset-2026";
-
-// Hardcoded credentials for admin-only reset operation
-const SUPABASE_URL = "https://nyjhbeqpjfdhhvqvjzyy.supabase.co";
-const SERVICE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im55amhiZXFwamZkaGh2cXZqenl5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODYwMTAyMTgsImV4cCI6MjEwMTU4NjIxOH0.dng1sTshSzApFQia9YPkGsaBiiwWSJYduX_bAl5asPM";
-
 
 export default async function handler(req: any, res: any) {
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
@@ -15,7 +10,6 @@ export default async function handler(req: any, res: any) {
   try { body = typeof req.body === "string" ? JSON.parse(req.body) : req.body; } catch {}
   if (body?.secret !== SECRET) return res.status(403).json({ error: "Forbidden" });
 
-  const supabase = createClient(SUPABASE_URL, SERVICE_KEY);
   const results: string[] = [];
 
   try {
