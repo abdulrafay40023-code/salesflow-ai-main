@@ -64,13 +64,27 @@ const ADMIN_EMAIL = "garryamelia6265@gmail.com";
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
+const SESSION_EPOCH_KEY = "teals_session_epoch";
+const CURRENT_SESSION_EPOCH = "2026-12-15-neon-v1";
+
 function saveSession(u: SessionUser) {
-  try { window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(u)); } catch {}
-  try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(u)); } catch {}
+  try {
+    window.localStorage.setItem(SESSION_EPOCH_KEY, CURRENT_SESSION_EPOCH);
+    window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(u));
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(u));
+  } catch {}
 }
 
 function loadSession(): SessionUser | null {
   try {
+    const epoch = window.localStorage.getItem(SESSION_EPOCH_KEY);
+    if (epoch !== CURRENT_SESSION_EPOCH) {
+      window.sessionStorage.removeItem(STORAGE_KEY);
+      window.localStorage.removeItem(STORAGE_KEY);
+      window.localStorage.removeItem("teals_auth_token");
+      window.localStorage.removeItem("teals_agent_session");
+      return null;
+    }
     const raw = window.sessionStorage.getItem(STORAGE_KEY) || window.localStorage.getItem(STORAGE_KEY);
     if (raw) return JSON.parse(raw) as SessionUser;
   } catch {}
@@ -80,6 +94,7 @@ function loadSession(): SessionUser | null {
 function clearSession() {
   try { window.sessionStorage.removeItem(STORAGE_KEY); } catch {}
   try { window.localStorage.removeItem(STORAGE_KEY); } catch {}
+  try { window.localStorage.removeItem(SESSION_EPOCH_KEY); } catch {}
 }
 
 // ── Provider ─────────────────────────────────────────────────────────────────
