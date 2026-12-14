@@ -221,7 +221,7 @@ function LoginPage() {
 
               <button
                 type="submit"
-                disabled={isEmailLoading || isGoogleLoading || !emailInput || !passwordInput}
+                disabled={isEmailLoading || !emailInput || !passwordInput}
                 className="group relative flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-violet-600 via-indigo-600 to-purple-600 px-5 py-3.5 text-sm font-semibold text-white shadow-lg shadow-violet-500/20 transition-all hover:opacity-95 hover:shadow-violet-500/30 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none cursor-pointer"
               >
                 {isEmailLoading ? (
