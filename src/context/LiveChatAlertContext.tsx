@@ -1,7 +1,6 @@
 'use client';
 
 import React, { createContext, useContext, useEffect, useState, useCallback, type ReactNode } from 'react';
-import { createClient } from '@supabase/supabase-js';
 import { toast } from 'sonner';
 import {
   playArrivalSound,
@@ -17,8 +16,13 @@ import {
 import { isAdminEmail } from '@/lib/crm-data';
 import { supabase as crmDb } from '@/lib/supabase';
 
-const SUPABASE_URL = 'https://nyoegrnemmravwqdcqnp.supabase.co';
-const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im55b2Vncm5lbW1yYXZ3cWRjcW5wIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc4Nzg0MzEzMywiZXhwIjoyMTAzNDE5MTMzfQ.Q44BHkMZ_j1HfPLiPkxHNtC5wwEvS72AYOsvjaqQ49Q';
+function getLivechatApiBase(): string {
+  if (typeof window !== 'undefined' && (window.location.hostname.includes('seven.vercel.app') || window.location.hostname === 'localhost')) {
+    return 'https://teals-livechat-saas-seven.vercel.app';
+  }
+  return 'https://teals-livechat-saas-seven.vercel.app';
+}
+
 const REALTIME_CHANNEL = 'teals-live-crm-stream';
 const VAPID_PUBLIC_KEY = 'BDTKuV_i82zNSjdvc7nbNWFCKdNWXMS9MJzfyicFf92CU125xnYAY8eAsn_gCvZHsR6bgYxNcXhXRtLTjhfa9Ks';
 
@@ -69,7 +73,7 @@ async function syncWebPushSubscription(): Promise<void> {
         'jennifer.cisternino2027@gmail.com',
       ].includes(email);
 
-    await fetch('https://teals-livechat-saas.vercel.app/api/push', {
+    await fetch(`${getLivechatApiBase()}/api/push`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -409,12 +413,114 @@ export function LiveChatAlertProvider({ children }: { children: ReactNode }) {
       });
     };
 
-    // Fast polling loop to detect visitor arrival and messages
+    let lastEventId: number | null = null;
+    const seenEventIds = new Set<number>();
+
+    const handleRealtimeEvent = (evName: string, rawPayload: any) => {
+      const raw = rawPayload?.payload || rawPayload || {};
+      if (evName === 'visitor_arrival') {
+        const session = raw?.session || {};
+        triggerVisitorAlert({
+          ...raw,
+          ...session,
+          property_slug: raw?.propertySlug || raw?.property_slug || session?.propertySlug || session?.property_slug || 'Website',
+        });
+      } else if (evName === 'chat_message') {
+        const msg = raw?.message;
+        const isHandoff = raw?.isHandoffRequested;
+        const propSlug = raw?.propertySlug || raw?.property_slug || raw?.conversation?.property_slug || '';
+        if (isHandoff) {
+          const cId = raw?.conversationId || raw?.conversation?.id || 'handoff';
+          triggerHandoffAlert(cId, propSlug);
+        } else if (msg && msg.sender_type === 'visitor') {
+          triggerMessageAlert(msg, propSlug);
+        }
+      } else if (evName === 'agent_permissions_updated') {
+        try {
+          const targetEmail = (raw?.email || '').toLowerCase().trim();
+          const rawSession = window.sessionStorage.getItem("teals-crm-session") || window.localStorage.getItem("teals-crm-session");
+          if (rawSession && targetEmail) {
+            const u = JSON.parse(rawSession);
+            if ((u?.email || '').toLowerCase().trim() === targetEmail) {
+              const newAssigned = Array.isArray(raw?.assigned_websites) ? raw.assigned_websites : [];
+              u.assigned_websites = newAssigned;
+              window.sessionStorage.setItem("teals-crm-session", JSON.stringify(u));
+              window.localStorage.setItem("teals-crm-session", JSON.stringify(u));
+              syncWebPushSubscription().catch(() => {});
+
+              const isUserAdmin = u?.role === 'admin' || isAdminEmail(targetEmail);
+              if (!isUserAdmin && newAssigned.length === 0) {
+                stopWaitingForHumanBeep();
+                setHasPendingApproval(false);
+                setHasLiveVisitor(false);
+              }
+            }
+          }
+        } catch {}
+      } else if (evName === 'chat_claimed') {
+        const cId = raw?.conversationId || raw?.conversation?.id;
+        if (cId) {
+          activeLockedConvsRef.delete(cId);
+          stopWaitingForHumanBeep(cId);
+        }
+        if (activeLockedConvsRef.size === 0) {
+          stopWaitingForHumanBeep();
+          setHasPendingApproval(false);
+        }
+      } else if (evName === 'system_reset' || evName === 'stats_reset') {
+        knownVisitorTokens.clear();
+        knownMsgIdsRef.clear();
+        activeLockedConvsRef.clear();
+        stopWaitingForHumanBeep();
+        clearBadges();
+        if (typeof window !== 'undefined') {
+          try {
+            Object.keys(localStorage).forEach(k => {
+              if (k.startsWith('teals_seen_') || k.startsWith('teals_notif_')) {
+                localStorage.removeItem(k);
+              }
+            });
+          } catch {}
+        }
+      }
+    };
+
+    // Fast polling loop to detect visitor arrival, messages & Neon realtime events
     const pollSync = async () => {
       try {
-        const res = await fetch('https://teals-livechat-saas.vercel.app/api/sync?property=all');
-        if (!res.ok) return;
-        const data = await res.json();
+        const base = getLivechatApiBase();
+        const evQs = new URLSearchParams({ channel: REALTIME_CHANNEL });
+        if (lastEventId !== null) evQs.set('after', String(lastEventId));
+
+        const [syncRes, evRes] = await Promise.allSettled([
+          fetch(`${base}/api/sync?property=all`, { cache: 'no-store' }),
+          fetch(`${base}/api/realtime/events?${evQs.toString()}`, { cache: 'no-store' }),
+        ]);
+
+        if (evRes.status === 'fulfilled' && evRes.value.ok) {
+          try {
+            const evJson = await evRes.value.json();
+            if (typeof evJson?.lastId === 'number') {
+              lastEventId = Math.max(lastEventId ?? 0, evJson.lastId);
+            }
+            if (Array.isArray(evJson?.events)) {
+              for (const ev of evJson.events) {
+                if (typeof ev.id === 'number') {
+                  if (seenEventIds.has(ev.id)) continue;
+                  seenEventIds.add(ev.id);
+                  if (seenEventIds.size > 400) {
+                    const first = seenEventIds.values().next().value;
+                    if (first !== undefined) seenEventIds.delete(first);
+                  }
+                }
+                handleRealtimeEvent(ev.event, ev.payload);
+              }
+            }
+          } catch {}
+        }
+
+        if (syncRes.status !== 'fulfilled' || !syncRes.value.ok) return;
+        const data = await syncRes.value.json();
 
         const visitors: Array<any> = Array.isArray(data.visitors) ? data.visitors : [];
         const convs: any[] = Array.isArray(data.conversations) ? data.conversations : [];
@@ -530,140 +636,9 @@ export function LiveChatAlertProvider({ children }: { children: ReactNode }) {
     pollSync();
     const stopWorkerPoll = createWorkerInterval(pollSync, 2000);
 
-    const client = createClient(SUPABASE_URL, SUPABASE_KEY, {
-      auth: { persistSession: false, autoRefreshToken: false },
-      realtime: { params: { eventsPerSecond: 50 } },
-    });
-
-    const channel = client.channel(REALTIME_CHANNEL, {
-      config: { broadcast: { self: true } },
-    });
-
-    channel
-      // 🟢 1. VISITOR ARRIVAL EVENT
-      .on('broadcast', { event: 'visitor_arrival' }, (payload: any) => {
-        const raw = payload?.payload || payload;
-        const session = raw?.session || {};
-        const visitorData = {
-          ...raw,
-          ...session,
-          property_slug: raw?.propertySlug || raw?.property_slug || session?.propertySlug || session?.property_slug || 'Website',
-        };
-        triggerVisitorAlert(visitorData);
-      })
-
-      // 🔴 2. CHAT MESSAGE EVENT
-      .on('broadcast', { event: 'chat_message' }, (payload: any) => {
-        const raw = payload?.payload || payload;
-        const msg = raw?.message;
-        const isHandoff = raw?.isHandoffRequested;
-        const propSlug = raw?.propertySlug || raw?.property_slug || raw?.conversation?.property_slug || '';
-
-        if (isHandoff) {
-          const cId = raw?.conversationId || raw?.conversation?.id || 'handoff';
-          triggerHandoffAlert(cId, propSlug);
-        } else if (msg && msg.sender_type === 'visitor') {
-          triggerMessageAlert(msg, propSlug);
-        }
-      })
-
-      // 🔐 2a. AGENT PERMISSIONS UPDATED
-      .on('broadcast', { event: 'agent_permissions_updated' }, (payload: any) => {
-        try {
-          const raw = payload?.payload || payload;
-          const targetEmail = (raw?.email || '').toLowerCase().trim();
-          const rawSession = window.sessionStorage.getItem("teals-crm-session") || window.localStorage.getItem("teals-crm-session");
-          if (rawSession) {
-            const u = JSON.parse(rawSession);
-            if ((u?.email || '').toLowerCase().trim() === targetEmail) {
-              const newAssigned = Array.isArray(raw?.assigned_websites) ? raw.assigned_websites : [];
-              u.assigned_websites = newAssigned;
-              window.sessionStorage.setItem("teals-crm-session", JSON.stringify(u));
-              window.localStorage.setItem("teals-crm-session", JSON.stringify(u));
-              syncWebPushSubscription().catch(() => {});
-
-              const isUserAdmin = u?.role === 'admin' || isAdminEmail(targetEmail);
-              if (!isUserAdmin && newAssigned.length === 0) {
-                stopWaitingForHumanBeep();
-                setHasPendingApproval(false);
-                setHasLiveVisitor(false);
-              }
-            }
-          }
-        } catch {}
-      })
-
-      // 🟢 2b. CHAT CLAIMED
-      .on('broadcast', { event: 'chat_claimed' }, (payload: any) => {
-        const raw = payload?.payload || payload;
-        const cId = raw?.conversationId || raw?.conversation?.id;
-        if (cId) {
-          activeLockedConvsRef.delete(cId);
-          stopWaitingForHumanBeep(cId);
-        }
-        if (activeLockedConvsRef.size === 0) {
-          stopWaitingForHumanBeep();
-          setHasPendingApproval(false);
-        }
-      })
-
-      // 🟢 2c. AGENT PERMISSIONS UPDATED (Instant sync when Admin assigns website)
-      .on('broadcast', { event: 'agent_permissions_updated' }, (payload: any) => {
-        const raw = payload?.payload || payload;
-        const targetEmail = (raw?.email || '').toLowerCase().trim();
-        const rawSession = window.sessionStorage.getItem("teals-crm-session") || window.localStorage.getItem("teals-crm-session");
-        if (rawSession && targetEmail) {
-          try {
-            const u = JSON.parse(rawSession);
-            if ((u?.email || '').toLowerCase().trim() === targetEmail && Array.isArray(raw?.assigned_websites)) {
-              u.assigned_websites = raw.assigned_websites;
-              window.sessionStorage.setItem("teals-crm-session", JSON.stringify(u));
-              window.localStorage.setItem("teals-crm-session", JSON.stringify(u));
-              syncWebPushSubscription().catch(() => {});
-            }
-          } catch {}
-        }
-      })
-
-      // 🧹 3. SYSTEM RESET
-      .on('broadcast', { event: 'system_reset' }, () => {
-        knownVisitorTokens.clear();
-        knownMsgIdsRef.clear();
-        activeLockedConvsRef.clear();
-        stopWaitingForHumanBeep();
-        clearBadges();
-        if (typeof window !== 'undefined') {
-          try {
-            Object.keys(localStorage).forEach(k => {
-              if (k.startsWith('teals_seen_') || k.startsWith('teals_notif_')) {
-                localStorage.removeItem(k);
-              }
-            });
-          } catch {}
-        }
-      })
-      .on('broadcast', { event: 'stats_reset' }, () => {
-        knownVisitorTokens.clear();
-        knownMsgIdsRef.clear();
-        activeLockedConvsRef.clear();
-        stopWaitingForHumanBeep();
-        clearBadges();
-        if (typeof window !== 'undefined') {
-          try {
-            Object.keys(localStorage).forEach(k => {
-              if (k.startsWith('teals_seen_') || k.startsWith('teals_notif_')) {
-                localStorage.removeItem(k);
-              }
-            });
-          } catch {}
-        }
-      })
-      .subscribe();
-
     return () => {
       stopWaitingForHumanBeep();
       stopWorkerPoll();
-      client.removeChannel(channel);
     };
   }, [clearBadges]);
 

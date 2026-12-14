@@ -201,6 +201,8 @@ export type DbOperationRequest = {
   table: string;
   op: "select" | "insert" | "update" | "upsert" | "delete";
   columns?: string;
+  count?: "exact" | "planned" | "estimated" | null;
+  head?: boolean;
   filters?: DbFilter[];
   values?: any;
   onConflict?: string;
@@ -359,7 +361,7 @@ function parseSelectColumns(table: string, columns?: string): { sqlCols: string;
   return { sqlCols: valid.map((c) => `"${c}"`).join(", "), includeLeadsJoin };
 }
 
-export async function executeDbOperation(req: DbOperationRequest): Promise<{ data: any; error: any }> {
+export async function executeDbOperation(req: DbOperationRequest): Promise<{ data: any; error: any; count?: number | null }> {
   try {
     const table = assertValidTable(req.table);
     const pool = getPool();
@@ -368,6 +370,12 @@ export async function executeDbOperation(req: DbOperationRequest): Promise<{ dat
     if (req.op === "select") {
       const { sqlCols, includeLeadsJoin } = parseSelectColumns(table, req.columns);
       const whereSql = buildWhereClause(table, req.filters || [], params);
+
+      if (req.head) {
+        const cRes = await pool.query(`SELECT COUNT(*)::int AS cnt FROM public."${table}" ${whereSql}`, params);
+        const total = cRes.rows[0]?.cnt ?? 0;
+        return { data: null, error: null, count: total };
+      }
 
       let orderSql = "";
       if (Array.isArray(req.order) && req.order.length > 0) {
@@ -381,6 +389,16 @@ export async function executeDbOperation(req: DbOperationRequest): Promise<{ dat
       const sql = `SELECT ${sqlCols} FROM public."${table}" ${whereSql} ${orderSql} ${limitSql}`;
       const res = await pool.query(sql, params);
       let rows = res.rows;
+
+      let exactCount: number | null = null;
+      if (req.count === "exact") {
+        if (limitSql) {
+          const cRes = await pool.query(`SELECT COUNT(*)::int AS cnt FROM public."${table}" ${whereSql}`, params);
+          exactCount = cRes.rows[0]?.cnt ?? rows.length;
+        } else {
+          exactCount = rows.length;
+        }
+      }
 
       if (includeLeadsJoin && rows.length > 0) {
         const leadIds = Array.from(new Set(rows.map((r: any) => r.lead_id).filter(Boolean)));
@@ -396,13 +414,13 @@ export async function executeDbOperation(req: DbOperationRequest): Promise<{ dat
       }
 
       if (req.singleMode === "single") {
-        if (rows.length === 0) return { data: null, error: { message: "No rows found", code: "PGRST116" } };
-        return { data: rows[0], error: null };
+        if (rows.length === 0) return { data: null, error: { message: "No rows found", code: "PGRST116" }, count: exactCount };
+        return { data: rows[0], error: null, count: exactCount };
       }
       if (req.singleMode === "maybeSingle") {
-        return { data: rows[0] ?? null, error: null };
+        return { data: rows[0] ?? null, error: null, count: exactCount };
       }
-      return { data: rows, error: null };
+      return { data: rows, error: null, count: exactCount };
     }
 
     if (req.op === "insert" || req.op === "upsert") {

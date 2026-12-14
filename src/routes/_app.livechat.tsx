@@ -153,24 +153,33 @@ function LiveChatPage() {
       }
     }).subscribe();
 
-    // 4. External LiveChat SaaS WebSocket broadcast listener
-    import("@supabase/supabase-js").then(({ createClient }) => {
-      extClient = createClient(
-        "https://nyoegrnemmravwqdcqnp.supabase.co",
-        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im55b2Vncm5lbW1yYXZ3cWRjcW5wIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc4Nzg0MzEzMywiZXhwIjoyMTAzNDE5MTMzfQ.Q44BHkMZ_j1HfPLiPkxHNtC5wwEvS72AYOsvjaqQ49Q"
-      );
-
-      extChannel = extClient.channel("teals-live-crm-stream", {
-        config: { broadcast: { self: true } }
-      });
-      extChannel.on("broadcast", { event: "agent_permissions_updated" }, (payload: any) => {
-        const raw = payload?.payload || payload;
-        const targetEmail = (raw?.email || "").toLowerCase().trim();
-        if (targetEmail === cleanEmail && Array.isArray(raw?.assigned_websites)) {
-          applyWebsites(raw.assigned_websites);
+    // 4. External LiveChat SaaS Neon Event listener
+    let extPollTimer: any = null;
+    let extLastId: number | null = null;
+    const livechatApiBase = "https://teals-livechat-saas-seven.vercel.app";
+    const pollExtPermissions = async () => {
+      try {
+        const qs = new URLSearchParams({ channel: "teals-live-crm-stream" });
+        if (extLastId !== null) qs.set("after", String(extLastId));
+        const res = await fetch(`${livechatApiBase}/api/realtime/events?${qs.toString()}`, { cache: "no-store" });
+        if (!res.ok) return;
+        const json = await res.json();
+        if (typeof json?.lastId === "number") extLastId = Math.max(extLastId ?? 0, json.lastId);
+        if (Array.isArray(json?.events)) {
+          for (const ev of json.events) {
+            if (ev?.event === "agent_permissions_updated") {
+              const raw = ev.payload?.payload || ev.payload;
+              const targetEmail = (raw?.email || "").toLowerCase().trim();
+              if (targetEmail === cleanEmail && Array.isArray(raw?.assigned_websites)) {
+                applyWebsites(raw.assigned_websites);
+              }
+            }
+          }
         }
-      }).subscribe();
-    });
+      } catch {}
+    };
+    pollExtPermissions();
+    extPollTimer = setInterval(pollExtPermissions, 3000);
 
     // 5. Cross-tab BroadcastChannel listener
     try {
@@ -190,7 +199,7 @@ function LiveChatPage() {
     return () => {
       if (crmChannel) crmChannel.unsubscribe();
       if (profileChannel) profileChannel.unsubscribe();
-      if (extChannel) extChannel.unsubscribe();
+      if (extPollTimer) clearInterval(extPollTimer);
       if (bc) bc.close();
     };
   }, [email, isAdm]);

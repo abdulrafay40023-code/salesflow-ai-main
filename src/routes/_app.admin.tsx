@@ -311,7 +311,7 @@ function AdminPage() {
       setPendingApprovalRequests(pendingList || []);
 
       // Dynamically sync all connected websites (including newly added custom websites) from LiveChat SaaS
-      fetch("https://teals-livechat-saas.vercel.app/api/sync?property=all")
+      fetch("https://teals-livechat-saas-seven.vercel.app/api/sync?property=all")
         .then((r) => (r.ok ? r.json() : null))
         .then((syncData) => {
           if (!syncData) return;
@@ -477,49 +477,18 @@ function AdminPage() {
         });
       } catch {}
 
-      // 1. External LiveChat SaaS Supabase WebSocket Broadcast
+      // Broadcast permission update directly to Neon LiveChat SaaS Event Bus
       try {
-        const { createClient } = await import("@supabase/supabase-js");
-        const client = createClient(
-          "https://nyoegrnemmravwqdcqnp.supabase.co",
-          "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im55b2Vncm5lbW1yYXZ3cWRjcW5wIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc4Nzg0MzEzMywiZXhwIjoyMTAzNDE5MTMzfQ.Q44BHkMZ_j1HfPLiPkxHNtC5wwEvS72AYOsvjaqQ49Q"
-        );
-        const ch = client.channel("teals-live-crm-stream", {
-          config: { broadcast: { self: true } }
-        });
-        await ch.subscribe();
-        await ch.send({
-          type: "broadcast",
-          event: "agent_permissions_updated",
-          payload: {
-            email: cleanEmail,
-            assigned_websites: websitesList,
-          },
-        });
-      } catch {}
-
-      // 2. Supabase HTTP REST Broadcast Fallback (Guarantees zero packet loss)
-      try {
-        await fetch("https://nyoegrnemmravwqdcqnp.supabase.co/realtime/v1/api/broadcast", {
+        await fetch("https://teals-livechat-saas-seven.vercel.app/api/realtime/events", {
           method: "POST",
-          headers: {
-            "apikey": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im55b2Vncm5lbW1yYXZ3cWRjcW5wIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc4Nzg0MzEzMywiZXhwIjoyMTAzNDE5MTMzfQ.Q44BHkMZ_j1HfPLiPkxHNtC5wwEvS72AYOsvjaqQ49Q",
-            "Authorization": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im55b2Vncm5lbW1yYXZ3cWRjcW5wIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc4Nzg0MzEzMywiZXhwIjoyMTAzNDE5MTMzfQ.Q44BHkMZ_j1HfPLiPkxHNtC5wwEvS72AYOsvjaqQ49Q",
-            "Content-Type": "application/json",
-          },
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            messages: [
-              {
-                topic: "realtime:teals-live-crm-stream",
-                event: "agent_permissions_updated",
-                payload: { email: cleanEmail, assigned_websites: websitesList },
-              },
-              {
-                topic: "teals-live-crm-stream",
-                event: "agent_permissions_updated",
-                payload: { email: cleanEmail, assigned_websites: websitesList },
-              },
-            ],
+            channel: "teals-live-crm-stream",
+            event: "agent_permissions_updated",
+            payload: {
+              email: cleanEmail,
+              assigned_websites: websitesList,
+            },
           }),
         });
       } catch {}

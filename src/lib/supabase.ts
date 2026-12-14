@@ -27,7 +27,7 @@ function getApiBase(): string {
   return process.env["SITE_URL"] || `http://127.0.0.1:${process.env["PORT"] || 7860}`;
 }
 
-async function callServerDb(payload: any): Promise<{ data: any; error: any }> {
+async function callServerDb(payload: any): Promise<{ data: any; error: any; count?: number | null }> {
   const bridge = getServerBridge();
   if (bridge?.executeDbOperation) {
     return await bridge.executeDbOperation(payload);
@@ -39,16 +39,18 @@ async function callServerDb(payload: any): Promise<{ data: any; error: any }> {
       body: JSON.stringify(payload),
     });
     const json = await res.json();
-    return { data: json?.data ?? null, error: json?.error ?? null };
+    return { data: json?.data ?? null, error: json?.error ?? null, count: json?.count ?? null };
   } catch (err: any) {
-    return { data: null, error: { message: err?.message || "Network DB error" } };
+    return { data: null, error: { message: err?.message || "Network DB error" }, count: null };
   }
 }
 
-class NeonQueryBuilder implements PromiseLike<{ data: any; error: any }> {
+class NeonQueryBuilder implements PromiseLike<{ data: any; error: any; count?: number | null }> {
   private table: string;
   private op: "select" | "insert" | "update" | "upsert" | "delete" = "select";
   private columns: string = "*";
+  private countMode: "exact" | "planned" | "estimated" | null = null;
+  private headMode = false;
   private filters: DbFilter[] = [];
   private values: any = undefined;
   private onConflict?: string;
@@ -56,15 +58,17 @@ class NeonQueryBuilder implements PromiseLike<{ data: any; error: any }> {
   private limitCount?: number;
   private singleMode: "single" | "maybeSingle" | null = null;
   private returningCols: string | null = null;
-  private executedPromise?: Promise<{ data: any; error: any }>;
+  private executedPromise?: Promise<{ data: any; error: any; count?: number | null }>;
 
   constructor(table: string) {
     this.table = table;
   }
 
-  select(columns = "*") {
+  select(columns = "*", opts?: { count?: "exact" | "planned" | "estimated"; head?: boolean }) {
     if (this.op === "select") {
       this.columns = columns;
+      if (opts?.count) this.countMode = opts.count;
+      if (opts?.head) this.headMode = true;
     } else {
       this.returningCols = columns;
     }
@@ -175,12 +179,14 @@ class NeonQueryBuilder implements PromiseLike<{ data: any; error: any }> {
     return this;
   }
 
-  private exec(): Promise<{ data: any; error: any }> {
+  private exec(): Promise<{ data: any; error: any; count?: number | null }> {
     if (!this.executedPromise) {
       this.executedPromise = callServerDb({
         table: this.table,
         op: this.op,
         columns: this.columns,
+        count: this.countMode,
+        head: this.headMode,
         filters: this.filters,
         values: this.values,
         onConflict: this.onConflict,
@@ -193,8 +199,8 @@ class NeonQueryBuilder implements PromiseLike<{ data: any; error: any }> {
     return this.executedPromise;
   }
 
-  then<TResult1 = { data: any; error: any }, TResult2 = never>(
-    onfulfilled?: ((value: { data: any; error: any }) => TResult1 | PromiseLike<TResult1>) | null,
+  then<TResult1 = { data: any; error: any; count?: number | null }, TResult2 = never>(
+    onfulfilled?: ((value: { data: any; error: any; count?: number | null }) => TResult1 | PromiseLike<TResult1>) | null,
     onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | null
   ): Promise<TResult1 | TResult2> {
     return this.exec().then(onfulfilled, onrejected);
@@ -674,18 +680,39 @@ const storageClient = {
       },
       async upload(filePath: string, body: any, opts?: { contentType?: string; upsert?: boolean; cacheControl?: string }) {
         let base64 = "";
+        let contentType = opts?.contentType || "application/octet-stream";
+
+        const uint8ToBase64 = (bytes: Uint8Array) => {
+          let bin = "";
+          const chunkSize = 0x8000;
+          for (let i = 0; i < bytes.length; i += chunkSize) {
+            bin += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+          }
+          return btoa(bin);
+        };
+
         if (typeof Buffer !== "undefined" && Buffer.isBuffer(body)) {
           base64 = body.toString("base64");
         } else if (body instanceof Uint8Array) {
-          base64 = btoa(String.fromCharCode(...body));
+          base64 = typeof Buffer !== "undefined" ? Buffer.from(body).toString("base64") : uint8ToBase64(body);
+        } else if (typeof ArrayBuffer !== "undefined" && body instanceof ArrayBuffer) {
+          const u8 = new Uint8Array(body);
+          base64 = typeof Buffer !== "undefined" ? Buffer.from(u8).toString("base64") : uint8ToBase64(u8);
+        } else if (typeof Blob !== "undefined" && body instanceof Blob) {
+          contentType = opts?.contentType || body.type || contentType;
+          const u8 = new Uint8Array(await body.arrayBuffer());
+          base64 = typeof Buffer !== "undefined" ? Buffer.from(u8).toString("base64") : uint8ToBase64(u8);
         } else if (typeof body === "string") {
-          base64 = btoa(unescape(encodeURIComponent(body)));
+          base64 =
+            typeof Buffer !== "undefined"
+              ? Buffer.from(body, "utf8").toString("base64")
+              : btoa(unescape(encodeURIComponent(body)));
         }
 
         const bridge = getServerBridge();
         if (bridge?.storageUpload && typeof Buffer !== "undefined") {
           const buf = Buffer.isBuffer(body) ? body : Buffer.from(base64, "base64");
-          return await bridge.storageUpload(bucket, filePath, buf, opts?.contentType);
+          return await bridge.storageUpload(bucket, filePath, buf, contentType);
         }
 
         const res = await fetch(`${getApiBase()}/api/storage/upload`, {
@@ -695,7 +722,7 @@ const storageClient = {
             bucket,
             path: filePath,
             base64,
-            contentType: opts?.contentType || "application/octet-stream",
+            contentType,
           }),
         });
         return await res.json();
