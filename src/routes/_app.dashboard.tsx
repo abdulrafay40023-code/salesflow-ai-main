@@ -757,14 +757,18 @@ function DashboardPage() {
     window.addEventListener("focus", onVisibilityOrFocus);
     document.addEventListener("visibilitychange", onVisibilityOrFocus);
 
-    // Poll reminders every 60 seconds
+    // Poll reminders every 60 seconds (active tabs only)
     const reminderInterval = setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
       fetch("/api/check-reminders", { method: "POST" }).catch(() => {});
       fetchLive();
     }, 60000);
 
-    // Fast sync every 5 seconds so both admin and agent dashboards are always 100% matched
-    const interval = setInterval(fetchLive, 5000);
+    // Smart dashboard reconciliation every 20s (realtime subscriptions trigger immediate updates; focus/visibility already refreshes)
+    const interval = setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      fetchLive();
+    }, 20000);
 
     return () => {
       leadsSub.unsubscribe();

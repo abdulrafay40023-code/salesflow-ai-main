@@ -495,7 +495,10 @@ function useNotifications(access: UserAccessInfo, userEmail = "", userName = "")
       .on("postgres_changes", { event: "*", schema: "public", table: "projects" }, () => fetchNotifs())
       .subscribe();
 
-    const interval = setInterval(fetchNotifs, 10000);
+    const interval = setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      fetchNotifs();
+    }, 30000);
     return () => {
       if (bc) bc.close();
       sub1.unsubscribe();

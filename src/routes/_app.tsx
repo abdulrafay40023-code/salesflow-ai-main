@@ -212,7 +212,10 @@ function AppLayout() {
     };
 
     checkAssignmentNotif();
-    const pollInterval = setInterval(checkAssignmentNotif, 15000);
+    const pollInterval = setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      checkAssignmentNotif();
+    }, 30000);
 
     return () => {
       if (dismissTimeout) clearTimeout(dismissTimeout);
@@ -239,22 +242,24 @@ function AppLayout() {
 
   // Polling approval status every 6 seconds if waiting for admin
   useEffect(() => {
-    // Background reminder checker — runs check-reminders API every 15s automatically
+    // Background reminder checker — runs check-reminders API every 60s when tab is active
     const checkReminders = () => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
       fetch("/api/check-reminders").catch(() => {});
     };
     checkReminders();
-    const interval = setInterval(checkReminders, 15000);
+    const interval = setInterval(checkReminders, 60000);
 
-    // Continuous live approval & eviction check for non-admin working agents
+    // Live approval & eviction check for non-admin working agents (15s fallback + instant realtime channel)
     let approvalInterval: NodeJS.Timeout | null = null;
     let realtimeChannel: any = null;
 
     if (user?.email && !isAdmin) {
       checkUserApprovalStatus(user.email);
       approvalInterval = setInterval(() => {
+        if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
         checkUserApprovalStatus(user.email);
-      }, 2500);
+      }, 15000);
 
       realtimeChannel = supabase
         .channel(`crm-guard-${user.email}`)

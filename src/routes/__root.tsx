@@ -155,12 +155,8 @@ function RootComponent() {
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
     }
-    const runReminderCheck = () => {
-      fetch("/api/check-reminders", { method: "GET" }).catch(() => {});
-    };
-    runReminderCheck();
-    const interval = setInterval(runReminderCheck, 15000); // every 15 seconds
-    return () => clearInterval(interval);
+    // Check reminders once on app boot; periodic 60s polling runs only while authenticated in _app.tsx
+    fetch("/api/check-reminders", { method: "GET" }).catch(() => {});
   }, []);
 
   return (

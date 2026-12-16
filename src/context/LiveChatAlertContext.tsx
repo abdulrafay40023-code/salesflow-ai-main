@@ -485,18 +485,34 @@ export function LiveChatAlertProvider({ children }: { children: ReactNode }) {
       }
     };
 
-    // Fast polling loop to detect visitor arrival, messages & Neon realtime events
+    // Smart polling loop: lightweight events every 8s, full /api/sync every 32s (or 3x slower when hidden)
+    let pollTick = 0;
+    let pollInFlight = false;
     const pollSync = async () => {
+      if (pollInFlight) return;
+      if (typeof window !== 'undefined') {
+        const hasSession =
+          Boolean(window.sessionStorage.getItem('teals-crm-session')) ||
+          Boolean(window.localStorage.getItem('teals-crm-session'));
+        if (!hasSession) return;
+      }
+      const isHidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
+      pollTick++;
+      if (isHidden && pollTick % 3 !== 0) return;
+
+      pollInFlight = true;
       try {
         const base = getLivechatApiBase();
         const evQs = new URLSearchParams({ channel: REALTIME_CHANNEL });
         if (lastEventId !== null) evQs.set('after', String(lastEventId));
 
+        const shouldRunFullSync = !isInitialLoaded || pollTick % 4 === 1;
         const [syncRes, evRes] = await Promise.allSettled([
-          fetch(`${base}/api/sync?property=all`, { cache: 'no-store' }),
+          shouldRunFullSync ? fetch(`${base}/api/sync?property=all`, { cache: 'no-store' }) : Promise.resolve(null),
           fetch(`${base}/api/realtime/events?${evQs.toString()}`, { cache: 'no-store' }),
         ]);
 
+        let sawNewConvOrMsg = false;
         if (evRes.status === 'fulfilled' && evRes.value.ok) {
           try {
             const evJson = await evRes.value.json();
@@ -513,13 +529,20 @@ export function LiveChatAlertProvider({ children }: { children: ReactNode }) {
                     if (first !== undefined) seenEventIds.delete(first);
                   }
                 }
+                if (ev.event === 'new_conversation' || ev.event === 'chat_message') {
+                  sawNewConvOrMsg = true;
+                }
                 handleRealtimeEvent(ev.event, ev.payload);
               }
             }
           } catch {}
         }
 
-        if (syncRes.status !== 'fulfilled' || !syncRes.value.ok) return;
+        if (sawNewConvOrMsg && !shouldRunFullSync) {
+          fetch(`${base}/api/sync?property=all`, { cache: 'no-store' }).catch(() => {});
+        }
+
+        if (syncRes.status !== 'fulfilled' || !syncRes.value || !syncRes.value.ok) return;
         const data = await syncRes.value.json();
 
         const visitors: Array<any> = Array.isArray(data.visitors) ? data.visitors : [];
@@ -630,11 +653,14 @@ export function LiveChatAlertProvider({ children }: { children: ReactNode }) {
           stopWaitingForHumanBeep();
           setHasPendingApproval(false);
         }
-      } catch {}
+      } catch {
+      } finally {
+        pollInFlight = false;
+      }
     };
 
     pollSync();
-    const stopWorkerPoll = createWorkerInterval(pollSync, 2000);
+    const stopWorkerPoll = createWorkerInterval(pollSync, 8000);
 
     return () => {
       stopWaitingForHumanBeep();

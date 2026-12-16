@@ -366,7 +366,10 @@ export function AppSidebar() {
       .on("postgres_changes", { event: "*", schema: "public", table: "meetings" }, () => checkUnreadBookings())
       .subscribe();
 
-    const interval = setInterval(checkUnreadBookings, 10000);
+    const interval = setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      checkUnreadBookings();
+    }, 30000);
 
     return () => {
       clearInterval(interval);
